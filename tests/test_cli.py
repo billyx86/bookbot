@@ -84,13 +84,13 @@ class TestMainTextFormat:
     def test_shows_avg_word_length_and_sentence_count(
         self, tmp_path, monkeypatch, capsys
     ):
-        # #21: SAMPLE has 11 tokens / 32 chars (2.9090...) and two '.'
-        # sentence ends, so the text report shows 2.91 and 2.
+        # #20 / #21: SAMPLE has 10 normalised tokens / 29 chars (2.9) and
+        # two '.' sentence ends, so the text report shows 2.90 and 2.
         book = _write_book(tmp_path)
         monkeypatch.setattr(sys, "argv", ["main.py", book])
         main()
         out = capsys.readouterr().out
-        assert "Average word length: 2.91" in out
+        assert "Average word length: 2.90" in out
         assert "------ Sentence Statistics ------" in out
         assert "Sentence count: 2" in out
 
@@ -102,7 +102,7 @@ class TestMainJsonFormat:
         main()
         data = json.loads(capsys.readouterr().out)
         assert data["file"] == book
-        assert data["word_count"] == 11
+        assert data["word_count"] == 10
         # character_count must round-trip the real counts for the sample.
         assert data["character_count"] == dict(
             (ch, SAMPLE.lower().count(ch)) for ch in set(SAMPLE.lower())
@@ -112,14 +112,14 @@ class TestMainJsonFormat:
     def test_exposes_avg_word_length_and_sentence_count(
         self, tmp_path, monkeypatch, capsys
     ):
-        # #21 acceptance: --format json exposes avg_word_length (float)
-        # and sentence_count (int). SAMPLE = 11 tokens / 32 chars.
+        # #20 / #21 acceptance: --format json exposes avg_word_length (float)
+        # and sentence_count (int). SAMPLE = 10 normalised tokens / 29 chars.
         book = _write_book(tmp_path)
         monkeypatch.setattr(sys, "argv", ["main.py", book, "--format", "json"])
         main()
         data = json.loads(capsys.readouterr().out)
         assert isinstance(data["avg_word_length"], float)
-        assert data["avg_word_length"] == pytest.approx(32 / 11)
+        assert data["avg_word_length"] == pytest.approx(29 / 10)
         assert isinstance(data["sentence_count"], int)
         assert data["sentence_count"] == 2
 
@@ -141,9 +141,9 @@ class TestMainCsvFormat:
         assert rows[0] == ["section", "key", "value"]
         summary = {r[1]: r[2] for r in rows if r[0] == "summary"}
         assert summary["file"] == book
-        assert int(summary["word_count"]) == 11
-        # #21: both new stats ride along in the summary block.
-        assert float(summary["avg_word_length"]) == pytest.approx(32 / 11)
+        assert int(summary["word_count"]) == 10
+        # #20 / #21: both stats ride along in the summary block.
+        assert float(summary["avg_word_length"]) == pytest.approx(29 / 10)
         assert int(summary["sentence_count"]) == 2
 
 
@@ -302,7 +302,7 @@ class TestEntryPoint:
         book = _write_book(tmp_path)
         result = _run_cli(book)
         assert result.returncode == 0
-        assert "Found 11 total words" in result.stdout
+        assert "Found 10 total words" in result.stdout
 
     def test_missing_file_exits_one(self, tmp_path):
         result = _run_cli(str(tmp_path / "nope.txt"))
@@ -324,14 +324,14 @@ class TestEntryPoint:
         assert data["most_common_words"] == [{"word": "the", "count": 3}]
 
     def test_new_stats_via_subprocess(self, tmp_path):
-        # #21 acceptance, end to end through a real process: the JSON
+        # #20 / #21 acceptance, end to end through a real process: the JSON
         # report carries avg_word_length (float) and sentence_count (int).
         book = _write_book(tmp_path)
         result = _run_cli(book, "--format", "json")
         assert result.returncode == 0
         data = json.loads(result.stdout)
         assert isinstance(data["avg_word_length"], float)
-        assert data["avg_word_length"] == pytest.approx(32 / 11)
+        assert data["avg_word_length"] == pytest.approx(29 / 10)
         assert isinstance(data["sentence_count"], int)
         assert data["sentence_count"] == 2
 
@@ -339,7 +339,7 @@ class TestEntryPoint:
         book = _write_book(tmp_path)
         result = _run_cli(book)
         assert result.returncode == 0
-        assert "Average word length: 2.91" in result.stdout
+        assert "Average word length: 2.90" in result.stdout
         assert "Sentence count: 2" in result.stdout
 
     def test_top_bad_value_via_subprocess(self, tmp_path):
@@ -376,13 +376,13 @@ class TestStdin:
         assert proc.returncode == 0, proc.stderr
         data = json.loads(proc.stdout)
         assert data["file"] == "(stdin)"
-        assert data["word_count"] == 11
+        assert data["word_count"] == 10
 
     def test_stdin_flag_reads_piped_utf8(self):
         proc = self._run_stdin(SAMPLE.encode("utf-8"), "--stdin", "-f", "text")
         assert proc.returncode == 0, proc.stderr
         assert "Analyzing book found at (stdin)..." in proc.stdout
-        assert "Found 11 total words" in proc.stdout
+        assert "Found 10 total words" in proc.stdout
 
     def test_dash_refuses_binary_pipe(self):
         proc = self._run_stdin(b"\x00\x01\x02\x03\x04\x05", "-")
@@ -421,7 +421,7 @@ class TestStdin:
         assert proc.returncode == 0, proc.stderr
         data = json.loads(proc.stdout)
         assert data["file"] == "(stdin)"
-        assert data["word_count"] == 11
+        assert data["word_count"] == 10
 
     def test_stdin_cp1252_pipe(self):
         # #17 + #18 intersect: cp1252 smart quotes on stdin decode properly.
@@ -436,7 +436,7 @@ class TestStdin:
         assert result.returncode == 0
         data = json.loads(result.stdout)
         assert data["file"] == book  # still the literal path
-        assert data["word_count"] == 11
+        assert data["word_count"] == 10
 
     def test_stdin_plus_file_is_usage_error(self):
         result = _run_cli("--stdin", "book.txt")

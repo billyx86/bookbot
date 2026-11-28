@@ -1,33 +1,52 @@
 import re
 from collections import Counter
 
+_EDGE_PUNCTUATION = ".,;:!?\"'()[]{}-—–_/\\"
+
+
+def _tokenise(text):
+    """Return the normalised word tokens in ``text`` (#20).
+
+    Splits on whitespace, lowercases, strips edge punctuation using
+    ``_EDGE_PUNCTUATION``, and drops tokens of length <= 1 (including
+    punctuation-only runs that strip down to ``""``). Shared by
+    ``get_num_words``, ``get_avg_word_length`` and
+    ``get_most_common_words`` so all word statistics operate on the
+    exact same token set.
+    """
+    tokens = []
+    for raw in text.lower().split():
+        word = raw.strip(_EDGE_PUNCTUATION)
+        if len(word) > 1:
+            tokens.append(word)
+    return tokens
+
 
 def get_num_words(text):
     """Return the total number of words in the text.
 
-    Words are any runs of characters separated by whitespace.
+    Words are the normalised tokens from ``_tokenise`` (lowercased,
+    edge punctuation stripped, single-character tokens excluded) — the
+    same token set ``get_avg_word_length`` averages and
+    ``get_most_common_words`` ranks (#20).
     """
-    return len(text.split())
+    return len(_tokenise(text))
 
 
 def get_avg_word_length(text):
     """Return the average word length in characters, as a float (#21).
 
-    Words are the same raw whitespace-separated tokens ``get_num_words``
-    counts — punctuation stays attached, so ``"mat."`` counts as a
-    four-character word. Averaging over that set keeps the number
-    consistent with the headline ``word_count`` every report prints
-    (average x word_count is exactly the characters inside word tokens).
+    Averages over the exact same normalised token set that
+    ``get_num_words`` counts and ``get_most_common_words`` ranks (#20) —
+    edge punctuation is stripped and single-character tokens are
+    excluded, so ``"mat."`` counts as a three-character word and
+    ``average * word_count`` equals the total characters across those
+    word tokens.
 
-    Tokenisation is tracked by #20 (raw whitespace tokens vs. the
-    punctuation-stripped set ``get_most_common_words`` uses). If #20
-    changes the headline token set, this function must follow it so the
-    two stay in step.
-
-    Empty or whitespace-only text has no words, so the average is
-    ``0.0`` rather than a ``ZeroDivisionError``.
+    Empty text, or text with no qualifying tokens, has no words, so the
+    average is ``0.0`` rather than a ``ZeroDivisionError``.
     """
-    tokens = text.split()
+    tokens = _tokenise(text)
     if not tokens:
         return 0.0
     return sum(len(token) for token in tokens) / len(tokens)
@@ -48,16 +67,11 @@ def get_char_count(text):
 def get_most_common_words(text, n=10):
     """Return the n most common words as a list of (word, count) tuples.
 
-    Case is ignored, punctuation is stripped from word edges, and
-    single-character "words" are excluded.
+    Uses the shared ``_tokenise`` helper: case is ignored, punctuation
+    is stripped from word edges, and single-character "words" are
+    excluded.
     """
-    word_counts = {}
-    for raw in text.lower().split():
-        word = raw.strip(".,;:!?\"'()[]{}-—–_/\\")
-        if len(word) <= 1:
-            continue
-        word_counts[word] = word_counts.get(word, 0) + 1
-
+    word_counts = Counter(_tokenise(text))
     return sorted(word_counts.items(), key=lambda item: (-item[1], item[0]))[:n]
 
 

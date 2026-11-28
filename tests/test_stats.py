@@ -37,13 +37,15 @@ class TestGetNumWords:
     def test_empty_string_is_zero(self):
         assert get_num_words("") == 0
 
-    def test_punctuation_stays_attached(self):
-        # Word count is intentionally a raw whitespace split.
+    def test_strips_edge_punctuation(self):
+        # Word count uses the same normalised token set as
+        # get_most_common_words (#20): edge punctuation is stripped and
+        # punctuation-only runs are excluded.
         assert get_num_words("hello, world!") == 2
 
 
 class TestGetAvgWordLength:
-    """#21: average word length over the raw whitespace token set."""
+    """#20 / #21: average word length over the unified normalised token set."""
 
     def test_empty_string_is_zero_float(self):
         # No words -> 0.0, never a ZeroDivisionError.
@@ -57,29 +59,30 @@ class TestGetAvgWordLength:
         assert get_avg_word_length("cat dog pig") == 3.0
 
     def test_mixed_word_lengths(self):
-        # (1 + 2 + 3) / 3 — the plain arithmetic mean of token lengths.
-        assert get_avg_word_length("a bb ccc") == 2.0
+        # Single-character "a" is excluded (#20); (2 + 3) / 2 = 2.5.
+        assert get_avg_word_length("a bb ccc") == 2.5
 
-    def test_punctuation_stays_attached(self):
-        # Same token set as get_num_words: "hello," and "world!" are
-        # six-character tokens, so the average is 6.0, not 5.0.
-        assert get_avg_word_length("hello, world!") == 6.0
+    def test_strips_edge_punctuation(self):
+        # Same token set as get_num_words (#20): "hello," and "world!"
+        # strip to five-character tokens, so the average is 5.0, not 6.0.
+        assert get_avg_word_length("hello, world!") == 5.0
 
     def test_returns_float(self):
         assert isinstance(get_avg_word_length(SAMPLE), float)
 
-    def test_pins_the_raw_token_set(self):
-        # 18 whitespace tokens, 55 characters in total (counting the
-        # trailing punctuation on "mat." / "rat." / "together.").
-        expected = sum(len(w) for w in SAMPLE.split()) / len(SAMPLE.split())
-        assert expected == pytest.approx(55 / 18)
-        assert get_avg_word_length(SAMPLE) == expected
+    def test_pins_the_normalised_token_set(self):
+        # 15 normalised tokens (three single-char "a" tokens dropped),
+        # 49 characters in total (trailing periods stripped from
+        # "mat." / "rat." / "together.").
+        assert get_num_words(SAMPLE) == 15
+        assert get_avg_word_length(SAMPLE) == pytest.approx(49 / 15)
 
     def test_matches_word_count_consistency(self):
-        # avg * word_count is exactly the characters inside word tokens
-        # — the invariant that ties this to the headline word_count.
-        stats = compute_stats(SAMPLE, top_n=3)
-        total = sum(len(w) for w in SAMPLE.split())
+        # avg * word_count is exactly the characters inside the counted
+        # word tokens — the invariant that ties this to word_count and
+        # most_common_words (#20).
+        stats = compute_stats(SAMPLE, top_n=100)
+        total = sum(len(word) * count for word, count in stats["top_words"])
         assert stats["avg_word_length"] * stats["word_count"] == pytest.approx(total)
 
 
@@ -391,9 +394,9 @@ class TestFormatText:
         assert "books/foo.txt" in out
 
     def test_avg_word_length_line(self):
-        # 55 chars / 18 tokens = 3.0555... -> two decimals for humans.
+        # 49 chars / 15 normalised tokens = 3.2666... -> two decimals for humans.
         out = format_text(compute_stats(SAMPLE, top_n=3), "book.txt")
-        assert "Average word length: 3.06" in out
+        assert "Average word length: 3.27" in out
 
     def test_sentence_statistics_section(self):
         out = format_text(compute_stats(SAMPLE, top_n=3), "book.txt")
@@ -429,7 +432,7 @@ class TestFormatJson:
         import json
 
         data = json.loads(format_json(compute_stats(SAMPLE, top_n=3), "book.txt"))
-        assert data["avg_word_length"] == pytest.approx(55 / 18)
+        assert data["avg_word_length"] == pytest.approx(49 / 15)
         assert isinstance(data["avg_word_length"], float)
 
     def test_sentence_count_is_an_int(self):
@@ -498,15 +501,16 @@ class TestFormatCsv:
             )
         )
         summary = {r[1]: r[2] for r in rows if r[0] == "summary"}
-        assert float(summary["avg_word_length"]) == pytest.approx(55 / 18)
+        assert float(summary["avg_word_length"]) == pytest.approx(49 / 15)
         assert int(summary["sentence_count"]) == 3
 
 
 class TestByteStableReportFixture:
-    """#21: the whole text report, pinned byte for byte.
+    """#20 / #21: the whole text report, pinned byte for byte.
 
-    The corpus is hand-checkable: 12 whitespace tokens totalling 33
-    characters (avg 2.75) and two ``.`` sentence ends (sentence count 2).
+    The corpus is hand-checkable: 10 normalised tokens totalling 29
+    characters (avg 2.90) — matching the sum of Most Common Words — and
+    two ``.`` sentence ends (sentence count 2).
     """
 
     CORPUS = "The cat sat on the mat.\nA rat saw a dog run.\n"
@@ -514,8 +518,8 @@ class TestByteStableReportFixture:
         "============ BOOKBOT ============\n"
         "Analyzing book found at corpus.txt...\n"
         "----------- Word Count ----------\n"
-        "Found 12 total words\n"
-        "Average word length: 2.75\n"
+        "Found 10 total words\n"
+        "Average word length: 2.90\n"
         "------ Sentence Statistics ------\n"
         "Sentence count: 2\n"
         "--------- Character Count -------\n"
@@ -548,8 +552,8 @@ class TestByteStableReportFixture:
 
     def test_hand_checked_values(self):
         stats = compute_stats(self.CORPUS, top_n=10)
-        assert stats["word_count"] == 12
-        assert stats["avg_word_length"] == 2.75
+        assert stats["word_count"] == 10
+        assert stats["avg_word_length"] == 2.9
         assert stats["sentence_count"] == 2
 
     def test_full_report_matches_fixture(self):
