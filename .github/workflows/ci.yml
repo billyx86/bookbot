@@ -31,7 +31,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
+      # Pin pytest to match the lint job's ruff pinning discipline and avoid drift.
       - name: Install test deps
-        run: pip install pytest
+        run: pip install "pytest==9.2.0"
       - name: Run tests
         run: pytest

@@ -82,12 +82,16 @@ $ python3 main.py books/frankenstein.txt --top 3
 
 ### Average word length and sentence count
 
-Every report also carries two numbers derived from the text:
+Every report derives its word metrics — `word_count`, `avg_word_length`,
+and `most_common_words` — from the same token set: whitespace-separated
+tokens, lowercased, with edge punctuation stripped and tokens shorter
+than two characters (including punctuation-only runs) excluded.
 
-- **Average word length** — the total number of characters in the
-  whitespace-separated words, divided by the word count. It uses the
-  same token set as `word_count`, so punctuation stays attached and
-  `mat.` counts as a four-character word.
+- **Average word length** — the total number of characters in those
+  punctuation-stripped, >= 2-character word tokens, divided by
+  `word_count`. Edge punctuation is stripped first, so `mat.` counts as
+  a three-character word and `word_count` always matches the total
+  occurrences across `most_common_words`.
 - **Sentence count** — a deliberate heuristic: every run of `.`, `!` or
   `?` counts as one sentence end. It **over-counts** abbreviations
   (`e.g.`, `Mr.`) and decimals (`3.14`), and **under-counts** sentences
