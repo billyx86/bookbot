@@ -43,6 +43,15 @@ class TestGetNumWords:
         # punctuation-only runs are excluded.
         assert get_num_words("hello, world!") == 2
 
+    def test_drops_punctuation_only_tokens(self):
+        # Punctuation-only runs strip to "" and must not inflate the count.
+        assert get_num_words("--- ... ! ? ()") == 0
+        assert get_num_words("hello --- world ... !") == 2
+
+    def test_drops_single_character_tokens(self):
+        # Single-character tokens are excluded, matching get_most_common_words.
+        assert get_num_words("a I x on to") == 2
+
 
 class TestGetAvgWordLength:
     """#20 / #21: average word length over the unified normalised token set."""
@@ -53,6 +62,13 @@ class TestGetAvgWordLength:
 
     def test_whitespace_only_is_zero(self):
         assert get_avg_word_length("  \n\t  ") == 0.0
+
+    def test_punctuation_only_is_zero(self):
+        # Punctuation-only text yields no tokens -> 0.0, not ZeroDivisionError.
+        assert get_avg_word_length("--- ... !?") == 0.0
+
+    def test_single_characters_only_is_zero(self):
+        assert get_avg_word_length("a b c") == 0.0
 
     def test_uniform_words(self):
         # "cat" / "dog" / "pig" are all three characters.
@@ -182,6 +198,47 @@ class TestGetMostCommonWords:
     def test_n_larger_than_vocab(self):
         top = get_most_common_words("one two three", 10)
         assert len(top) == 3
+
+
+class TestUnifiedTokenisation:
+    """#20 regression: headline word_count, avg_word_length and
+    most_common_words must always agree on the exact same token set."""
+
+    def test_headline_matches_most_common_sum_when_tokenisations_differ(self):
+        # Raw whitespace split gives 14 tokens (including "I", "a", "---",
+        # "...", "—"); unified tokenisation drops punctuation-only runs and
+        # single-char words, yielding 8 normalised tokens across 6 distinct
+        # words. Headline word_count must equal the sum of all per-word counts.
+        corpus = "I saw a fox --- yes, (fox!) ... a big, bold fox — oh!"
+        assert len(corpus.split()) == 14
+
+        word_count = get_num_words(corpus)
+        top = get_most_common_words(corpus, n=100)
+
+        assert word_count == 8
+        assert len(top) >= 1
+        assert all(count >= 1 for _, count in top)
+        assert word_count == sum(count for _, count in top)
+
+        # avg * word_count == sum(len(token)) over the exact same token set.
+        total_chars = sum(len(word) * count for word, count in top)
+        assert total_chars == 24
+        assert get_avg_word_length(corpus) == 3.0
+        assert get_avg_word_length(corpus) * word_count == pytest.approx(total_chars)
+
+    def test_strips_exact_edge_punctuation_set(self):
+        corpus = '"(hello)," — [world!] {ok} _end_ /path\\ –dash–'
+        assert get_num_words(corpus) == 6
+        assert dict(get_most_common_words(corpus, n=10)) == {
+            "hello": 1,
+            "world": 1,
+            "ok": 1,
+            "end": 1,
+            "path": 1,
+            "dash": 1,
+        }
+        expected_avg = (5 + 5 + 2 + 3 + 4 + 4) / 6
+        assert get_avg_word_length(corpus) == pytest.approx(expected_avg)
 
 
 class TestDecodeBookBytes:
