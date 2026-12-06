@@ -92,11 +92,16 @@ than two characters (including punctuation-only runs) excluded.
   `word_count`. Edge punctuation is stripped first, so `mat.` counts as
   a three-character word and `word_count` always matches the total
   occurrences across `most_common_words`.
-- **Sentence count** — a deliberate heuristic: every run of `.`, `!` or
-  `?` counts as one sentence end. It **over-counts** abbreviations
-  (`e.g.`, `Mr.`) and decimals (`3.14`), and **under-counts** sentences
-  written without terminal punctuation (`hello there` is `0`). It is
-  cheap and honest about those limits — not an exact parse.
+- **Sentence count** — a lightweight heuristic (not a full NLP parser).
+  Decimal points between digits (`3.14`) and periods inside a documented
+  set of common abbreviations (`Mr.`, `Mrs.`, `Dr.`, `e.g.`, `i.e.`,
+  `etc.`, `U.S.A.`, months, etc.) are normalised away first so they do
+  not produce phantom breaks. Every remaining run of `.`, `!`, or `?`
+  counts as one sentence end, plus one trailing sentence if
+  non-whitespace text follows the last terminator (empty or
+  whitespace-only text is `0`). Unlisted abbreviations or an abbreviation
+  that ends a sentence can still be miscounted, keeping the heuristic
+  fast and honest about its limits.
 
 ### Example
 

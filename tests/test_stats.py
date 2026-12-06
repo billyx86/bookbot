@@ -103,20 +103,21 @@ class TestGetAvgWordLength:
 
 
 class TestGetSentenceCount:
-    """#21: sentence count via the documented [.!?]+ heuristic.
+    """#21 / #25: sentence count heuristic.
 
-    The caveats in ``get_sentence_count``'s docstring are part of the
-    contract: it over-counts abbreviations/decimals and under-counts
-    punctuation-free text, and these tests pin that behaviour so nobody
-    "fixes" it silently.
+    Normalises decimals, protects a documented set of common abbreviations,
+    counts runs of ``[.!?]+``, and includes a trailing sentence without
+    terminal punctuation (empty/whitespace text is 0).
     """
 
     def test_empty_string_is_zero(self):
         assert get_sentence_count("") == 0
 
-    def test_no_terminators_is_zero(self):
-        # Documented under-count: no terminal punctuation, no sentences.
-        assert get_sentence_count("hello there") == 0
+    def test_whitespace_only_is_zero(self):
+        assert get_sentence_count("   \n\t  ") == 0
+
+    def test_no_terminators_counts_single_sentence(self):
+        assert get_sentence_count("hello there") == 1
 
     def test_returns_int(self):
         assert isinstance(get_sentence_count(SAMPLE), int)
@@ -134,15 +135,23 @@ class TestGetSentenceCount:
     def test_sample_has_three_sentences(self):
         assert get_sentence_count(SAMPLE) == 3
 
-    def test_overcounts_decimals(self):
-        # Documented over-count: "3.14" adds a phantom sentence end, so
-        # one real sentence is reported as two.
-        assert get_sentence_count("Pi is 3.14.") == 2
+    def test_trailing_sentence_without_punctuation(self):
+        assert get_sentence_count("Hello. World") == 2
 
-    def test_overcounts_abbreviations(self):
-        # Documented over-count: "e.g." contributes two phantom ends, so
-        # one real sentence is reported as three.
-        assert get_sentence_count("Use e.g. this one.") == 3
+    def test_skips_decimals(self):
+        assert get_sentence_count("Pi is 3.14.") == 1
+        assert get_sentence_count("Release 1.2.3 is out.") == 1
+
+    def test_skips_known_abbreviations(self):
+        assert get_sentence_count("Use e.g. this one.") == 1
+        assert (
+            get_sentence_count("Dr. Smith met Mrs. Jones in the U.S.A. on Jan. 5, etc.")
+            == 1
+        )
+
+    def test_abbreviation_only_matches_whole_tokens(self):
+        # "first." ends with "st.", which must not suppress the real period.
+        assert get_sentence_count("That was my first. Now the second.") == 2
 
 
 class TestGetCharCount:

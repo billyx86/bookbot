@@ -75,22 +75,95 @@ def get_most_common_words(text, n=10):
     return sorted(word_counts.items(), key=lambda item: (-item[1], item[0]))[:n]
 
 
-# One sentence end is a run of '.', '!' or '?'. The whitespace or
-# end-of-text that normally follows a terminator is optional (#21), so
-# mid-word matches count too — see get_sentence_count's caveats.
+# Decimal points (e.g. "3.14") are stripped before counting terminators
+# so numeric literals do not create phantom sentence ends (#25).
+_DECIMAL_DOT = re.compile(r"(?<=\d)\.(?=\d)")
+
+# Documented set of common abbreviations whose periods should not be
+# treated as sentence terminators (#25). Kept intentionally small — this
+# is a lightweight heuristic, not a full dictionary or NLP parser.
+_ABBREVIATIONS = (
+    "mr.",
+    "mrs.",
+    "ms.",
+    "dr.",
+    "prof.",
+    "sr.",
+    "jr.",
+    "st.",
+    "vs.",
+    "e.g.",
+    "i.e.",
+    "etc.",
+    "fig.",
+    "vol.",
+    "no.",
+    "pp.",
+    "appt.",
+    "dept.",
+    "inc.",
+    "ltd.",
+    "co.",
+    "u.s.",
+    "u.s.a.",
+    "u.k.",
+    "jan.",
+    "feb.",
+    "mar.",
+    "apr.",
+    "jun.",
+    "jul.",
+    "aug.",
+    "sep.",
+    "oct.",
+    "nov.",
+    "dec.",
+)
+
+# Match whole abbreviation tokens (longest first so "u.s.a." wins over "u.s.").
+_ABBREVIATION_RE = re.compile(
+    r"(?<!\w)(?:"
+    + "|".join(
+        re.escape(abbr) for abbr in sorted(_ABBREVIATIONS, key=len, reverse=True)
+    )
+    + r")(?!\w)",
+    re.IGNORECASE,
+)
+
+# One sentence end is a run of '.', '!' or '?'.
 _SENTENCE_END = re.compile(r"[.!?]+")
 
 
 def get_sentence_count(text):
-    """Return the number of sentences in the text, as an int (#21).
+    """Return the number of sentences in the text, as an int (#21, #25).
 
-    Heuristic, not a parser: every run of ``.`` / ``!`` / ``?`` counts as
-    one sentence end, and the whitespace or end-of-text after it is
-    optional. That is what makes it over-count — abbreviations
-    (``"e.g."``, ``"Mr."``) and decimals (``"3.14"``) each add phantom
-    sentence ends — and under-count: sentences with no terminal
-    punctuation (``"hello there"``) contribute nothing, so they are
-    missing from the total. The count is cheap and honest about those
-    limits rather than pretending to be exact.
+    Lightweight heuristic (real sentence-boundary parsers are out of scope):
+
+    1. Empty or whitespace-only text has ``0`` sentences.
+    2. Decimal points between digits (e.g. ``"3.14"``) are removed so
+       numbers never add phantom sentence ends.
+    3. A documented set of common abbreviations (``Mr.``, ``Mrs.``, ``Dr.``,
+       ``e.g.``, ``i.e.``, ``etc.``, ``U.S.A.``, months, etc. — see
+       ``_ABBREVIATIONS``) has its periods stripped case-insensitively as
+       whole tokens.
+    4. Each remaining run of ``.`` / ``!`` / ``?`` counts as one sentence
+       end, plus ``1`` if non-whitespace text remains after the last
+       terminator (counting a trailing sentence without terminal
+       punctuation).
+
+    Limits: unlisted abbreviations, an abbreviation that ends a sentence,
+    or trailing closing punctuation after a final terminator can still skew
+    the count slightly. It is fast and honest about those trade-offs.
     """
-    return len(_SENTENCE_END.findall(text))
+    if not text or not text.strip():
+        return 0
+    normalized = _DECIMAL_DOT.sub("", text)
+    normalized = _ABBREVIATION_RE.sub(
+        lambda match: match.group(0).replace(".", ""), normalized
+    )
+    matches = list(_SENTENCE_END.finditer(normalized))
+    count = len(matches)
+    tail = normalized[matches[-1].end() :] if matches else normalized
+    if tail.strip():
+        count += 1
+    return count
