@@ -69,6 +69,29 @@ top_word,the,8171
 ...
 ```
 
+#### Machine-readable contracts
+
+Scripts and pipelines can rely on the exact field names, types, and row
+layout below.
+
+**JSON schema (`--format json`)**
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `file` | `string` | Book path passed on the CLI, or `(stdin)` when reading from standard input |
+| `word_count` | `int` | Total number of normalised word tokens |
+| `avg_word_length` | `float` | Mean characters per normalised word (`0.0` when there are no qualifying words) |
+| `sentence_count` | `int` | Sentence count from the sentence heuristic |
+| `character_count` | `object` (`string -> int`) | Occurrence count for every lowercased character in the text (not just letters) |
+| `most_common_words` | `array` of `{word: string, count: int}` | Most common words sorted by `count` descending, then `word` ascending; at most `--top` entries |
+
+**CSV column and row contract (`--format csv`)**
+
+- Header row: `section,key,value` (every row has three columns).
+- `summary` block: exactly four rows with keys `file` (string), `word_count` (int), `avg_word_length` (float), and `sentence_count` (int).
+- `char` rows: one row per lowercased character in the text — `key` is the character string, `value` is its integer occurrence count.
+- `top_word` rows: one row per entry in `most_common_words` (same order, at most `--top` rows) — `key` is the word string, `value` is its integer occurrence count.
+
 ### Top words count
 
 `--top N` (or `-t N`) chooses how many most-common words the report

@@ -571,6 +571,106 @@ class TestFormatCsv:
         assert int(summary["sentence_count"]) == 3
 
 
+class TestOutputContract:
+    """#26: pin the documented JSON and CSV machine-readable contracts."""
+
+    EXPECTED_JSON_KEYS = (
+        "file",
+        "word_count",
+        "avg_word_length",
+        "sentence_count",
+        "character_count",
+        "most_common_words",
+    )
+    EXPECTED_CSV_SUMMARY_KEYS = (
+        "file",
+        "word_count",
+        "avg_word_length",
+        "sentence_count",
+    )
+
+    def test_json_contract_shape_and_types(self):
+        import json
+
+        top_n = 4
+        data = json.loads(format_json(compute_stats(SAMPLE, top_n=top_n), "(stdin)"))
+
+        assert set(data.keys()) == set(self.EXPECTED_JSON_KEYS)
+        assert tuple(data.keys()) == self.EXPECTED_JSON_KEYS
+
+        assert type(data["file"]) is str
+        assert data["file"] == "(stdin)"
+        assert type(data["word_count"]) is int
+        assert type(data["avg_word_length"]) is float
+        assert type(data["sentence_count"]) is int
+
+        assert type(data["character_count"]) is dict
+        assert data["character_count"]
+        for ch, count in data["character_count"].items():
+            assert type(ch) is str and len(ch) == 1
+            assert type(count) is int and count > 0
+
+        top_words = data["most_common_words"]
+        assert type(top_words) is list
+        assert 0 < len(top_words) <= top_n
+        for entry in top_words:
+            assert type(entry) is dict
+            assert set(entry.keys()) == {"word", "count"}
+            assert type(entry["word"]) is str
+            assert type(entry["count"]) is int and entry["count"] > 0
+
+        # Sorted by count descending, then word ascending.
+        assert top_words == sorted(
+            top_words, key=lambda item: (-item["count"], item["word"])
+        )
+
+    def test_json_contract_zero_words_avg_is_zero_float(self):
+        import json
+
+        data = json.loads(format_json(compute_stats("--- ...", top_n=5), "punct.txt"))
+        assert data["word_count"] == 0
+        assert type(data["avg_word_length"]) is float
+        assert data["avg_word_length"] == 0.0
+        assert data["most_common_words"] == []
+
+    def test_csv_contract_header_and_row_layout(self):
+        import csv
+
+        top_n = 4
+        out = format_csv(compute_stats(SAMPLE, top_n=top_n), "book.txt")
+        rows = list(csv.reader(io.StringIO(out)))
+
+        assert rows[0] == ["section", "key", "value"]
+        assert all(len(row) == 3 for row in rows)
+
+        data_rows = rows[1:]
+        assert {row[0] for row in data_rows} == {"summary", "char", "top_word"}
+
+        summary_rows = [row for row in data_rows if row[0] == "summary"]
+        assert tuple(row[1] for row in summary_rows) == self.EXPECTED_CSV_SUMMARY_KEYS
+        summary = {row[1]: row[2] for row in summary_rows}
+        assert summary["file"] == "book.txt"
+        assert int(summary["word_count"]) >= 0
+        assert float(summary["avg_word_length"]) >= 0.0
+        assert int(summary["sentence_count"]) >= 0
+
+        char_rows = [row for row in data_rows if row[0] == "char"]
+        assert len(char_rows) > 0
+        for _, key, value in char_rows:
+            assert type(key) is str and len(key) == 1
+            assert int(value) > 0
+
+        top_word_rows = [row for row in data_rows if row[0] == "top_word"]
+        assert 0 < len(top_word_rows) <= top_n
+        parsed_top = []
+        for _, key, value in top_word_rows:
+            assert type(key) is str and len(key) > 1
+            count = int(value)
+            assert count > 0
+            parsed_top.append((key, count))
+        assert parsed_top == sorted(parsed_top, key=lambda item: (-item[1], item[0]))
+
+
 class TestByteStableReportFixture:
     """#20 / #21: the whole text report, pinned byte for byte.
 
