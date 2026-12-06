@@ -9,7 +9,7 @@ letter's share of the whole), and the ten most common words.
 ## Usage
 
 ```bash
-python3 main.py <path_to_book | - > [--format text|json|csv] [--top N]
+python3 main.py <path_to_book | - > [--format text|json|csv] [--top N] [--stdin] [--version] [--license]
 ```
 
 The book can also come from standard input — pass `-` or `--stdin` —
@@ -69,6 +69,29 @@ top_word,the,8171
 ...
 ```
 
+#### Machine-readable contracts
+
+Scripts and pipelines can rely on the exact field names, types, and row
+layout below.
+
+**JSON schema (`--format json`)**
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `file` | `string` | Book path passed on the CLI, or `(stdin)` when reading from standard input |
+| `word_count` | `int` | Total number of normalised word tokens |
+| `avg_word_length` | `float` | Mean characters per normalised word (`0.0` when there are no qualifying words) |
+| `sentence_count` | `int` | Sentence count from the sentence heuristic |
+| `character_count` | `object` (`string -> int`) | Occurrence count for every lowercased character in the text (not just letters) |
+| `most_common_words` | `array` of `{word: string, count: int}` | Most common words sorted by `count` descending, then `word` ascending; at most `--top` entries |
+
+**CSV column and row contract (`--format csv`)**
+
+- Header row: `section,key,value` (every row has three columns).
+- `summary` block: exactly four rows with keys `file` (string), `word_count` (int), `avg_word_length` (float), and `sentence_count` (int).
+- `char` rows: one row per lowercased character in the text — `key` is the character string, `value` is its integer occurrence count.
+- `top_word` rows: one row per entry in `most_common_words` (same order, at most `--top` rows) — `key` is the word string, `value` is its integer occurrence count.
+
 ### Top words count
 
 `--top N` (or `-t N`) chooses how many most-common words the report
@@ -78,6 +101,23 @@ Works with all three output formats.
 
 ```bash
 $ python3 main.py books/frankenstein.txt --top 3
+```
+
+### Version and license
+
+`--version` prints the BookBot version and exits `0`; `--license` prints
+the repository's `LICENSE` file (MIT) verbatim and exits `0`. Like
+`--help`, both take precedence even if other arguments are passed.
+
+```bash
+$ python3 main.py --version
+bookbot 1.0.0
+
+$ python3 main.py --license
+MIT License
+
+Copyright (c) 2026 Billy King
+...
 ```
 
 ### Average word length and sentence count
@@ -92,11 +132,16 @@ than two characters (including punctuation-only runs) excluded.
   `word_count`. Edge punctuation is stripped first, so `mat.` counts as
   a three-character word and `word_count` always matches the total
   occurrences across `most_common_words`.
-- **Sentence count** — a deliberate heuristic: every run of `.`, `!` or
-  `?` counts as one sentence end. It **over-counts** abbreviations
-  (`e.g.`, `Mr.`) and decimals (`3.14`), and **under-counts** sentences
-  written without terminal punctuation (`hello there` is `0`). It is
-  cheap and honest about those limits — not an exact parse.
+- **Sentence count** — a lightweight heuristic (not a full NLP parser).
+  Decimal points between digits (`3.14`) and periods inside a documented
+  set of common abbreviations (`Mr.`, `Mrs.`, `Dr.`, `e.g.`, `i.e.`,
+  `etc.`, `U.S.A.`, months, etc.) are normalised away first so they do
+  not produce phantom breaks. Every remaining run of `.`, `!`, or `?`
+  counts as one sentence end, plus one trailing sentence if
+  non-whitespace text follows the last terminator (empty or
+  whitespace-only text is `0`). Unlisted abbreviations or an abbreviation
+  that ends a sentence can still be miscounted, keeping the heuristic
+  fast and honest about its limits.
 
 ### Example
 
@@ -147,6 +192,7 @@ bookbot
 ├── .pre-commit-config.yaml
 ├── .github/workflows/
 │   └── ci.yml           # lint job + test matrix (3.11 / 3.12)
+├── LICENSE              # MIT license notice (printed by --license)
 ├── .gitignore
 └── README.md
 ```
