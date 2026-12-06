@@ -9,7 +9,7 @@ letter's share of the whole), and the ten most common words.
 ## Usage
 
 ```bash
-python3 main.py <path_to_book | - > [--format text|json|csv] [--top N]
+python3 main.py <path_to_book | - > [--format text|json|csv] [--top N] [--stdin] [--version] [--license]
 ```
 
 The book can also come from standard input — pass `-` or `--stdin` —
@@ -103,6 +103,23 @@ Works with all three output formats.
 $ python3 main.py books/frankenstein.txt --top 3
 ```
 
+### Version and license
+
+`--version` prints the BookBot version and exits `0`; `--license` prints
+the repository's `LICENSE` file (MIT) verbatim and exits `0`. Like
+`--help`, both take precedence even if other arguments are passed.
+
+```bash
+$ python3 main.py --version
+bookbot 1.0.0
+
+$ python3 main.py --license
+MIT License
+
+Copyright (c) 2026 Billy King
+...
+```
+
 ### Average word length and sentence count
 
 Every report derives its word metrics — `word_count`, `avg_word_length`,
@@ -175,6 +192,7 @@ bookbot
 ├── .pre-commit-config.yaml
 ├── .github/workflows/
 │   └── ci.yml           # lint job + test matrix (3.11 / 3.12)
+├── LICENSE              # MIT license notice (printed by --license)
 ├── .gitignore
 └── README.md
 ```

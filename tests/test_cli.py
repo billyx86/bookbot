@@ -19,6 +19,7 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from main import (  # noqa: E402
+    __version__,
     compute_stats,
     format_text,
     main,
@@ -63,6 +64,26 @@ class TestParseArgsHelp:
         with pytest.raises(SystemExit) as exc:
             parse_args(["book.txt", "--format", "json", "--help"])
         assert exc.value.code == 0
+
+    def test_version_flag_exits_zero(self, capsys):
+        with pytest.raises(SystemExit) as exc:
+            parse_args(["--version"])
+        assert exc.value.code == 0
+        assert capsys.readouterr().out == f"bookbot {__version__}\n"
+
+    def test_version_with_other_args_exits_zero(self, capsys):
+        with pytest.raises(SystemExit) as exc:
+            parse_args(["book.txt", "--format", "json", "--version"])
+        assert exc.value.code == 0
+        assert capsys.readouterr().out == f"bookbot {__version__}\n"
+
+    def test_license_flag_exits_zero(self, capsys):
+        with open(os.path.join(REPO_ROOT, "LICENSE"), encoding="utf-8") as f:
+            expected = f.read()
+        with pytest.raises(SystemExit) as exc:
+            parse_args(["--license"])
+        assert exc.value.code == 0
+        assert capsys.readouterr().out == expected
 
 
 class TestMainTextFormat:
@@ -297,6 +318,34 @@ class TestEntryPoint:
         result = _run_cli("--help")
         assert result.returncode == 0
         assert "Usage: python3 main.py" in result.stdout
+        assert "--version" in result.stdout
+        assert "--license" in result.stdout
+
+    def test_version_via_subprocess(self):
+        result = _run_cli("--version")
+        assert result.returncode == 0
+        assert result.stdout == f"bookbot {__version__}\n"
+        assert result.stderr == ""
+
+    def test_version_wins_over_other_args_via_subprocess(self):
+        result = _run_cli("nonexistent.txt", "--format", "xml", "--version")
+        assert result.returncode == 0
+        assert result.stdout == f"bookbot {__version__}\n"
+
+    def test_license_via_subprocess(self):
+        with open(os.path.join(REPO_ROOT, "LICENSE"), encoding="utf-8") as f:
+            expected = f.read()
+        result = _run_cli("--license")
+        assert result.returncode == 0
+        assert result.stdout == expected
+        assert result.stderr == ""
+
+    def test_license_wins_over_other_args_via_subprocess(self):
+        with open(os.path.join(REPO_ROOT, "LICENSE"), encoding="utf-8") as f:
+            expected = f.read()
+        result = _run_cli("nonexistent.txt", "--license")
+        assert result.returncode == 0
+        assert result.stdout == expected
 
     def test_happy_path(self, tmp_path):
         book = _write_book(tmp_path)

@@ -2,6 +2,7 @@ import csv
 import io
 import json
 import sys
+from pathlib import Path
 
 from stats import (
     get_avg_word_length,
@@ -11,11 +12,16 @@ from stats import (
     get_sentence_count,
 )
 
+__version__ = "1.0.0"
+
+_LICENSE_PATH = Path(__file__).resolve().parent / "LICENSE"
+
 USAGE = (
     "Usage: python3 main.py <path_to_book | - > [--format text|json|csv] "
-    "[--top N] [--stdin]\n"
+    "[--top N] [--stdin] [--version] [--license]\n"
     "  Use '-' or --stdin to read the book from standard input "
-    "(e.g. 'zcat book.txt.gz | python3 main.py -')."
+    "(e.g. 'zcat book.txt.gz | python3 main.py -').\n"
+    "  Use --version to print the version or --license to print the license."
 )
 
 
@@ -253,6 +259,12 @@ def parse_args(argv):
     """
     if "-h" in argv or "--help" in argv:
         print(USAGE)
+        sys.exit(0)
+    if "--version" in argv:
+        print(f"bookbot {__version__}")
+        sys.exit(0)
+    if "--license" in argv:
+        print(_LICENSE_PATH.read_text(encoding="utf-8"), end="")
         sys.exit(0)
 
     fmt = "text"
