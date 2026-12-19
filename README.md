@@ -6,6 +6,25 @@ A tiny command-line tool that analyses a plain-text book: total word count,
 average word length, sentence count, per-character frequency (with each
 letter's share of the whole), and the ten most common words.
 
+## Install
+
+Install from a local checkout to get the `bookbot` console script (Python 3.11+):
+
+```bash
+pip install .      # standard install
+pip install -e .   # editable install for development
+```
+
+Once installed, run `bookbot` directly:
+
+```bash
+bookbot books/frankenstein.txt
+bookbot --version
+```
+
+You can also still run the CLI directly from the checkout without installing,
+using `python3 main.py ...` (behavior is unchanged).
+
 ## Usage
 
 ```bash

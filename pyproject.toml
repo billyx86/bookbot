@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bookbot"
+version = "1.0.0"
+description = "Static-analysis CLI for plain text books — word/char counts, top words, sentence stats."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+
+[project.urls]
+Homepage = "https://github.com/billyx86/bookbot"
+Repository = "https://github.com/billyx86/bookbot"
+
+[project.scripts]
+bookbot = "main:main"
+
+[tool.setuptools]
+py-modules = ["main", "stats"]
