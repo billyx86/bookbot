@@ -139,6 +139,18 @@ Copyright (c) 2026 Billy King
 ...
 ```
 
+### Exit codes and diagnostics
+
+| Exit code | Meaning |
+| --- | --- |
+| `0` | Success, including `--help`, `--version`, and `--license`. |
+| `1` | An input or runtime error, such as a missing or unreadable book. |
+| `2` | Invalid command-line usage, such as a missing input argument or an invalid `--top` value. |
+
+BookBot writes its usage and input-error messages to **stdout**, not stderr.
+Check the exit code before parsing JSON or CSV: on failure, stdout can contain
+a plain-text diagnostic instead of a report.
+
 ### Average word length and sentence count
 
 Every report derives its word metrics — `word_count`, `avg_word_length`,
