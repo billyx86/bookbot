@@ -86,6 +86,17 @@ class TestParseArgsHelp:
         assert exc.value.code == 0
         assert capsys.readouterr().out == expected
 
+    def test_license_flag_falls_back_when_file_missing(
+        self, tmp_path, monkeypatch, capsys
+    ):
+        monkeypatch.setattr("main._LICENSE_PATH", tmp_path / "nope.txt")
+        with pytest.raises(SystemExit) as exc:
+            parse_args(["--license"])
+        assert exc.value.code == 0
+        out = capsys.readouterr().out
+        assert "MIT License" in out
+        assert "Copyright (c)" in out
+
 
 class TestMainTextFormat:
     def test_happy_path_prints_byte_stable_report(self, tmp_path, monkeypatch, capsys):
