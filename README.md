@@ -210,7 +210,7 @@ bookbot
 ├── ruff.toml            # Lint + format configuration
 ├── .pre-commit-config.yaml
 ├── .github/workflows/
-│   └── ci.yml           # lint job + test matrix (3.11 / 3.12)
+│   └── ci.yml           # lint job + test matrix (see ci.yml)
 ├── LICENSE              # MIT license notice (printed by --license)
 ├── .gitignore
 └── README.md
