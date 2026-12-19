@@ -19,6 +19,7 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from main import (  # noqa: E402
+    USAGE,
     __version__,
     compute_stats,
     format_text,
@@ -305,14 +306,40 @@ class TestMainErrorPaths:
         assert exc.value.code == 2
         assert "unknown format" in capsys.readouterr().out
 
+    def test_missing_format_value_exits_two(self, tmp_path, monkeypatch, capsys):
+        book = _write_book(tmp_path)
+        monkeypatch.setattr(sys, "argv", ["main.py", book, "--format"])
+        with pytest.raises(SystemExit) as exc:
+            main()
+        assert exc.value.code == 2
+        assert "needs a value" in capsys.readouterr().out
+
+    def test_missing_positional_prints_usage_and_exits_two(self, capsys):
+        with pytest.raises(SystemExit) as exc:
+            parse_args([])
+        assert exc.value.code == 2
+        assert USAGE in capsys.readouterr().out
+
+    def test_stdin_plus_positional_prints_usage_and_exits_two(self, capsys):
+        with pytest.raises(SystemExit) as exc:
+            parse_args(["--stdin", "book.txt"])
+        assert exc.value.code == 2
+        assert USAGE in capsys.readouterr().out
+
+    def test_too_many_positionals_prints_usage_and_exits_two(self, capsys):
+        with pytest.raises(SystemExit) as exc:
+            parse_args(["a.txt", "b.txt"])
+        assert exc.value.code == 2
+        assert USAGE in capsys.readouterr().out
+
 
 class TestEntryPoint:
     """main.py as a real subprocess — the way users actually run it."""
 
-    def test_no_args_prints_usage_and_exits_one(self):
+    def test_no_args_prints_usage_and_exits_two(self):
         result = _run_cli()
-        assert result.returncode == 1
-        assert "Usage: python3 main.py" in result.stdout
+        assert result.returncode == 2
+        assert USAGE in result.stdout
 
     def test_help_exits_zero(self):
         result = _run_cli("--help")
@@ -364,6 +391,12 @@ class TestEntryPoint:
         result = _run_cli(book, "--format", "xml")
         assert result.returncode == 2
         assert "unknown format" in result.stdout
+
+    def test_missing_format_value_exits_two(self, tmp_path):
+        book = _write_book(tmp_path)
+        result = _run_cli(book, "--format")
+        assert result.returncode == 2
+        assert "needs a value" in result.stdout
 
     def test_top_flag_via_subprocess(self, tmp_path):
         book = _write_book(tmp_path)
@@ -489,8 +522,8 @@ class TestStdin:
 
     def test_stdin_plus_file_is_usage_error(self):
         result = _run_cli("--stdin", "book.txt")
-        assert result.returncode == 1
-        assert "Usage" in result.stdout
+        assert result.returncode == 2
+        assert USAGE in result.stdout
 
     def test_help_mentions_stdin(self):
         result = _run_cli("--help")

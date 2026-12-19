@@ -304,13 +304,13 @@ def parse_args(argv):
         # --stdin is a source, not a wildcard: it must be the only source.
         if positional:
             print(USAGE)
-            sys.exit(1)
+            sys.exit(2)
         book_path = "-"
     else:
         # A bare "-" positional also means stdin (convention, e.g. zcat).
         if len(positional) != 1:
             print(USAGE)
-            sys.exit(1)
+            sys.exit(2)
         book_path = positional[0]
     return book_path, fmt, top_n
 

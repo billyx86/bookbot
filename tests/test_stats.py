@@ -763,12 +763,12 @@ class TestParseArgs:
     def test_missing_path_shows_usage(self):
         with pytest.raises(SystemExit) as exc:
             parse_args([])
-        assert exc.value.code == 1
+        assert exc.value.code == 2
 
     def test_too_many_paths_shows_usage(self):
         with pytest.raises(SystemExit) as exc:
             parse_args(["a.txt", "b.txt"])
-        assert exc.value.code == 1
+        assert exc.value.code == 2
 
 
 class TestStdinArgs:
@@ -798,7 +798,7 @@ class TestStdinArgs:
         # wildcard.
         with pytest.raises(SystemExit) as exc:
             parse_args(["-", "book.txt"])
-        assert exc.value.code == 1
+        assert exc.value.code == 2
 
 
 class TestGetBookBytes:
