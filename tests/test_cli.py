@@ -86,16 +86,31 @@ class TestParseArgsHelp:
         assert exc.value.code == 0
         assert capsys.readouterr().out == expected
 
+    @pytest.mark.parametrize("filename", ["licenses/LICENSE", "LICENSE"])
+    def test_license_flag_reads_installed_license(
+        self, filename, tmp_path, monkeypatch, capsys
+    ):
+        dist_info = tmp_path / "bookbot-1.0.0.dist-info"
+        license_file = dist_info / filename
+        license_file.parent.mkdir(parents=True)
+        license_file.write_text("Packaged license\n", encoding="utf-8")
+        monkeypatch.syspath_prepend(str(tmp_path))
+        monkeypatch.setattr("main._LICENSE_PATH", tmp_path / "LICENSE")
+        with pytest.raises(SystemExit) as exc:
+            parse_args(["--license"])
+        assert exc.value.code == 0
+        assert capsys.readouterr().out == "Packaged license\n"
+
     def test_license_flag_falls_back_when_file_missing(
         self, tmp_path, monkeypatch, capsys
     ):
         monkeypatch.setattr("main._LICENSE_PATH", tmp_path / "nope.txt")
+        monkeypatch.setattr(sys, "path", [str(tmp_path)])
         with pytest.raises(SystemExit) as exc:
             parse_args(["--license"])
         assert exc.value.code == 0
-        out = capsys.readouterr().out
-        assert "MIT License" in out
-        assert "Copyright (c)" in out
+        with open(os.path.join(REPO_ROOT, "LICENSE"), encoding="utf-8") as f:
+            assert capsys.readouterr().out == f.read()
 
 
 class TestMainTextFormat:

@@ -272,6 +272,25 @@ def _parse_top_n(value):
     return n
 
 
+def _license_text():
+    """Read the source checkout's license or the installed wheel's copy."""
+    try:
+        return _LICENSE_PATH.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        from importlib import metadata
+
+        try:
+            dist = metadata.distribution("bookbot")
+        except metadata.PackageNotFoundError:
+            return _FALLBACK_LICENSE
+        # Older wheels put LICENSE directly in .dist-info.
+        return (
+            dist.read_text("licenses/LICENSE")
+            or dist.read_text("LICENSE")
+            or _FALLBACK_LICENSE
+        )
+
+
 def parse_args(argv):
     """Parse CLI arguments.
 
@@ -288,11 +307,7 @@ def parse_args(argv):
         print(f"bookbot {__version__}")
         sys.exit(0)
     if "--license" in argv:
-        try:
-            license_text = _LICENSE_PATH.read_text(encoding="utf-8")
-        except FileNotFoundError:
-            license_text = _FALLBACK_LICENSE
-        print(license_text, end="")
+        print(_license_text(), end="")
         sys.exit(0)
 
     fmt = "text"
