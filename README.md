@@ -207,6 +207,7 @@ bookbot
 ├── tests/
 │   ├── test_stats.py    # pytest suite: stats, decoding, formatters
 │   └── test_cli.py      # pytest suite: parse_args, main(), entry point
+├── pyproject.toml       # Packaging metadata + bookbot console-script entry point
 ├── ruff.toml            # Lint + format configuration
 ├── .pre-commit-config.yaml
 ├── .github/workflows/

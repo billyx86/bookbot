@@ -31,8 +31,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-      # Pin pytest to match the lint job's ruff pinning discipline and avoid drift.
+      # Pin pytest + setuptools to match the lint job's ruff pinning discipline and avoid drift
+      # (setuptools is required for the #33 wheel-build smoke tests).
       - name: Install test deps
-        run: pip install "pytest==9.2.0"
+        run: pip install "pytest==9.2.0" "setuptools==84.2.1"
       - name: Run tests
         run: pytest

@@ -1,6 +1,7 @@
 import csv
 import io
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -40,13 +41,32 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 """
 
-USAGE = (
-    "Usage: python3 main.py <path_to_book | - > [--format text|json|csv] "
+_USAGE_TEMPLATE = (
+    "Usage: {prog} <path_to_book | - > [--format text|json|csv] "
     "[--top N] [--stdin] [--version] [--license]\n"
     "  Use '-' or --stdin to read the book from standard input "
-    "(e.g. 'zcat book.txt.gz | python3 main.py -').\n"
+    "(e.g. 'zcat book.txt.gz | {prog} -').\n"
     "  Use --version to print the version or --license to print the license."
 )
+
+
+def format_usage(argv0=None):
+    """Return the usage banner tailored to how BookBot was invoked (#33).
+
+    Uses ``bookbot`` when invoked through the installed console script and
+    keeps the repo-local ``python3 main.py`` wording otherwise (including
+    direct ``python3 main.py`` runs and in-process callers).
+    """
+    if argv0 is None:
+        argv0 = sys.argv[0] if sys.argv else ""
+    base = os.path.basename(argv0)
+    prog = (
+        "bookbot" if base.lower() in ("bookbot", "bookbot.exe") else "python3 main.py"
+    )
+    return _USAGE_TEMPLATE.format(prog=prog)
+
+
+USAGE = _USAGE_TEMPLATE.format(prog="python3 main.py")
 
 
 # Characters that essentially never appear in real plain text: the C0
@@ -282,7 +302,7 @@ def parse_args(argv):
     ``-t``). Exits with a friendly message on bad usage.
     """
     if "-h" in argv or "--help" in argv:
-        print(USAGE)
+        print(format_usage())
         sys.exit(0)
     if "--version" in argv:
         print(f"bookbot {__version__}")
@@ -331,13 +351,13 @@ def parse_args(argv):
     if stdin_requested:
         # --stdin is a source, not a wildcard: it must be the only source.
         if positional:
-            print(USAGE)
+            print(format_usage())
             sys.exit(2)
         book_path = "-"
     else:
         # A bare "-" positional also means stdin (convention, e.g. zcat).
         if len(positional) != 1:
-            print(USAGE)
+            print(format_usage())
             sys.exit(2)
         book_path = positional[0]
     return book_path, fmt, top_n
