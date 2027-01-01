@@ -284,10 +284,16 @@ def _parse_top_n(value):
         # Reject "3.5" / " 3 " / "+3" / "3_0" — accept only a bare integer.
         n = int(value)
     except (ValueError, TypeError):
-        print(f"Error: --top needs a positive integer, got '{value}'.")
+        print(
+            f"Error: --top needs a positive integer, got '{value}'.",
+            file=sys.stderr,
+        )
         sys.exit(2)
     if n <= 0:
-        print(f"Error: --top needs a positive integer, got '{value}'.")
+        print(
+            f"Error: --top needs a positive integer, got '{value}'.",
+            file=sys.stderr,
+        )
         sys.exit(2)
     return n
 
@@ -325,7 +331,10 @@ def parse_args(argv):
         if arg in ("--format", "-f"):
             i += 1
             if i >= len(argv):
-                print("Error: --format needs a value (text, json, or csv).")
+                print(
+                    "Error: --format needs a value (text, json, or csv).",
+                    file=sys.stderr,
+                )
                 sys.exit(2)
             fmt = argv[i]
         elif arg.startswith("--format="):
@@ -333,7 +342,10 @@ def parse_args(argv):
         elif arg in ("--top", "-t"):
             i += 1
             if i >= len(argv):
-                print("Error: --top needs a value (a positive integer).")
+                print(
+                    "Error: --top needs a value (a positive integer).",
+                    file=sys.stderr,
+                )
                 sys.exit(2)
             top_n = _parse_top_n(argv[i])
         elif arg.startswith("--top="):
@@ -345,19 +357,22 @@ def parse_args(argv):
         i += 1
 
     if fmt not in ("text", "json", "csv"):
-        print(f"Error: unknown format '{fmt}'. Choose from: text, json, csv.")
+        print(
+            f"Error: unknown format '{fmt}'. Choose from: text, json, csv.",
+            file=sys.stderr,
+        )
         sys.exit(2)
 
     if stdin_requested:
         # --stdin is a source, not a wildcard: it must be the only source.
         if positional:
-            print(format_usage())
+            print(format_usage(), file=sys.stderr)
             sys.exit(2)
         book_path = "-"
     else:
         # A bare "-" positional also means stdin (convention, e.g. zcat).
         if len(positional) != 1:
-            print(format_usage())
+            print(format_usage(), file=sys.stderr)
             sys.exit(2)
         book_path = positional[0]
     return book_path, fmt, top_n
