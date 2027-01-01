@@ -1,4 +1,5 @@
 import csv
+import importlib.metadata
 import io
 import json
 import os
@@ -308,6 +309,45 @@ def _parse_top_n(value):
     return n
 
 
+def _load_license():
+    """Resolve the license text for ``--license`` (#35).
+
+    Resolution order:
+    1. Sibling ``LICENSE`` next to ``main.py`` (repo checkout).
+    2. Packaged ``LICENSE`` from the installed ``bookbot`` distribution's
+       metadata (``licenses/LICENSE`` preferred, then ``LICENSE``).
+    3. Embedded ``_FALLBACK_LICENSE`` string as a last resort.
+    """
+    try:
+        return _LICENSE_PATH.read_text(encoding="utf-8")
+    except OSError:
+        pass
+
+    try:
+        dist = importlib.metadata.distribution("bookbot")
+    except importlib.metadata.PackageNotFoundError:
+        dist = None
+
+    if dist is not None:
+        for relpath in ("licenses/LICENSE", "LICENSE"):
+            text = dist.read_text(relpath)
+            if text is not None:
+                return text
+        files = dist.files or ()
+        for predicate in (
+            lambda entry: entry.parts[-2:] == ("licenses", "LICENSE"),
+            lambda entry: entry.name == "LICENSE",
+        ):
+            for entry in files:
+                if predicate(entry):
+                    try:
+                        return entry.read_text(encoding="utf-8")
+                    except OSError:
+                        continue
+
+    return _FALLBACK_LICENSE
+
+
 def parse_args(argv):
     """Parse CLI arguments.
 
@@ -324,11 +364,7 @@ def parse_args(argv):
         print(f"bookbot {__version__}")
         sys.exit(0)
     if "--license" in argv:
-        try:
-            license_text = _LICENSE_PATH.read_text(encoding="utf-8")
-        except FileNotFoundError:
-            license_text = _FALLBACK_LICENSE
-        print(license_text, end="")
+        print(_load_license(), end="")
         sys.exit(0)
 
     fmt = "text"
