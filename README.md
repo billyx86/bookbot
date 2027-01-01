@@ -125,8 +125,15 @@ $ python3 main.py books/frankenstein.txt --top 3
 ### Version and license
 
 `--version` prints the BookBot version and exits `0`; `--license` prints
-the repository's `LICENSE` file (MIT) verbatim and exits `0`. Like
-`--help`, both take precedence even if other arguments are passed.
+the MIT `LICENSE` text verbatim and exits `0`. Like `--help`, both take
+precedence even if other arguments are passed.
+
+`--license` resolves the license text in order:
+
+1. A sibling `LICENSE` file next to `main.py` (repo checkout).
+2. The packaged `LICENSE` in the installed `bookbot` distribution metadata
+   (preferring `licenses/LICENSE` via `importlib.metadata`).
+3. An embedded fallback copy only as a last resort.
 
 ```bash
 $ python3 main.py --version
