@@ -151,13 +151,22 @@ def get_book_bytes(source, filepath):
             with open(filepath, "rb") as f:
                 raw = f.read()
         except FileNotFoundError:
-            print(f"Error: could not find '{filepath}'. Check the path and try again.")
+            print(
+                f"Error: could not find '{filepath}'. Check the path and try again.",
+                file=sys.stderr,
+            )
             sys.exit(1)
         except IsADirectoryError:
-            print(f"Error: '{filepath}' is a directory, not a file.")
+            print(
+                f"Error: '{filepath}' is a directory, not a file.",
+                file=sys.stderr,
+            )
             sys.exit(1)
         except PermissionError:
-            print(f"Error: no permission to read '{filepath}'.")
+            print(
+                f"Error: no permission to read '{filepath}'.",
+                file=sys.stderr,
+            )
             sys.exit(1)
         label = filepath
 
@@ -165,12 +174,13 @@ def get_book_bytes(source, filepath):
 
     if not looks_like_text(file_contents):
         print(
-            f"Error: '{label}' is not a text file. BookBot only reads plain text books."
+            f"Error: '{label}' is not a text file. BookBot only reads plain text books.",
+            file=sys.stderr,
         )
         sys.exit(1)
 
     if not file_contents.strip():
-        print(f"Error: '{label}' is empty. Nothing to count.")
+        print(f"Error: '{label}' is empty. Nothing to count.", file=sys.stderr)
         sys.exit(1)
 
     return file_contents
