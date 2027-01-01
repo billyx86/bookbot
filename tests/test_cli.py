@@ -250,35 +250,45 @@ class TestTopNFlag:
         with pytest.raises(SystemExit) as exc:
             parse_args([book, "--top", "0"])
         assert exc.value.code == 2
-        assert "positive integer" in capsys.readouterr().out
+        captured = capsys.readouterr()
+        assert captured.out == ""
+        assert "positive integer" in captured.err
 
     def test_top_negative_exits_two(self, tmp_path, capsys):
         book = _write_book(tmp_path)
         with pytest.raises(SystemExit) as exc:
             parse_args([book, "--top", "-2"])
         assert exc.value.code == 2
-        assert "positive integer" in capsys.readouterr().out
+        captured = capsys.readouterr()
+        assert captured.out == ""
+        assert "positive integer" in captured.err
 
     def test_top_non_integer_exits_two(self, tmp_path, capsys):
         book = _write_book(tmp_path)
         with pytest.raises(SystemExit) as exc:
             parse_args([book, "--top", "abc"])
         assert exc.value.code == 2
-        assert "positive integer" in capsys.readouterr().out
+        captured = capsys.readouterr()
+        assert captured.out == ""
+        assert "positive integer" in captured.err
 
     def test_top_float_exits_two(self, tmp_path, capsys):
         book = _write_book(tmp_path)
         with pytest.raises(SystemExit) as exc:
             parse_args([book, "--top", "3.5"])
         assert exc.value.code == 2
-        assert "positive integer" in capsys.readouterr().out
+        captured = capsys.readouterr()
+        assert captured.out == ""
+        assert "positive integer" in captured.err
 
     def test_top_missing_value_exits_two(self, tmp_path, capsys):
         book = _write_book(tmp_path)
         with pytest.raises(SystemExit) as exc:
             parse_args([book, "--top"])
         assert exc.value.code == 2
-        assert "needs a value" in capsys.readouterr().out
+        captured = capsys.readouterr()
+        assert captured.out == ""
+        assert "needs a value" in captured.err
 
 
 class TestMainErrorPaths:
@@ -287,7 +297,35 @@ class TestMainErrorPaths:
         with pytest.raises(SystemExit) as exc:
             main()
         assert exc.value.code == 1
-        assert "could not find" in capsys.readouterr().out
+        captured = capsys.readouterr()
+        assert captured.out == ""
+        assert "could not find" in captured.err
+
+    def test_directory_exits_one_with_message(self, tmp_path, monkeypatch, capsys):
+        monkeypatch.setattr(sys, "argv", ["main.py", str(tmp_path)])
+        with pytest.raises(SystemExit) as exc:
+            main()
+        assert exc.value.code == 1
+        captured = capsys.readouterr()
+        assert captured.out == ""
+        assert "is a directory" in captured.err
+
+    def test_permission_error_exits_one_with_message(
+        self, tmp_path, monkeypatch, capsys
+    ):
+        book = _write_book(tmp_path)
+
+        def _deny(*args, **kwargs):
+            raise PermissionError("denied")
+
+        monkeypatch.setattr("builtins.open", _deny)
+        monkeypatch.setattr(sys, "argv", ["main.py", book])
+        with pytest.raises(SystemExit) as exc:
+            main()
+        assert exc.value.code == 1
+        captured = capsys.readouterr()
+        assert captured.out == ""
+        assert "no permission" in captured.err
 
     def test_binary_file_exits_one_with_message(self, tmp_path, monkeypatch, capsys):
         import random
@@ -299,7 +337,9 @@ class TestMainErrorPaths:
         with pytest.raises(SystemExit) as exc:
             main()
         assert exc.value.code == 1
-        assert "not a text file" in capsys.readouterr().out
+        captured = capsys.readouterr()
+        assert captured.out == ""
+        assert "not a text file" in captured.err
 
     def test_empty_file_exits_one_with_message(self, tmp_path, monkeypatch, capsys):
         book = _write_book(tmp_path, text="   \n")
@@ -307,7 +347,9 @@ class TestMainErrorPaths:
         with pytest.raises(SystemExit) as exc:
             main()
         assert exc.value.code == 1
-        assert "empty" in capsys.readouterr().out.lower()
+        captured = capsys.readouterr()
+        assert captured.out == ""
+        assert "empty" in captured.err.lower()
 
     def test_unknown_format_exits_two(self, tmp_path, monkeypatch, capsys):
         book = _write_book(tmp_path)
@@ -315,7 +357,9 @@ class TestMainErrorPaths:
         with pytest.raises(SystemExit) as exc:
             main()
         assert exc.value.code == 2
-        assert "unknown format" in capsys.readouterr().out
+        captured = capsys.readouterr()
+        assert captured.out == ""
+        assert "unknown format" in captured.err
 
     def test_missing_format_value_exits_two(self, tmp_path, monkeypatch, capsys):
         book = _write_book(tmp_path)
@@ -323,25 +367,33 @@ class TestMainErrorPaths:
         with pytest.raises(SystemExit) as exc:
             main()
         assert exc.value.code == 2
-        assert "needs a value" in capsys.readouterr().out
+        captured = capsys.readouterr()
+        assert captured.out == ""
+        assert "needs a value" in captured.err
 
     def test_missing_positional_prints_usage_and_exits_two(self, capsys):
         with pytest.raises(SystemExit) as exc:
             parse_args([])
         assert exc.value.code == 2
-        assert USAGE in capsys.readouterr().out
+        captured = capsys.readouterr()
+        assert captured.out == ""
+        assert USAGE in captured.err
 
     def test_stdin_plus_positional_prints_usage_and_exits_two(self, capsys):
         with pytest.raises(SystemExit) as exc:
             parse_args(["--stdin", "book.txt"])
         assert exc.value.code == 2
-        assert USAGE in capsys.readouterr().out
+        captured = capsys.readouterr()
+        assert captured.out == ""
+        assert USAGE in captured.err
 
     def test_too_many_positionals_prints_usage_and_exits_two(self, capsys):
         with pytest.raises(SystemExit) as exc:
             parse_args(["a.txt", "b.txt"])
         assert exc.value.code == 2
-        assert USAGE in capsys.readouterr().out
+        captured = capsys.readouterr()
+        assert captured.out == ""
+        assert USAGE in captured.err
 
 
 class TestEntryPoint:
@@ -350,7 +402,8 @@ class TestEntryPoint:
     def test_no_args_prints_usage_and_exits_two(self):
         result = _run_cli()
         assert result.returncode == 2
-        assert USAGE in result.stdout
+        assert result.stdout == ""
+        assert USAGE in result.stderr
 
     def test_help_exits_zero(self):
         result = _run_cli("--help")
@@ -358,6 +411,7 @@ class TestEntryPoint:
         assert "Usage: python3 main.py" in result.stdout
         assert "--version" in result.stdout
         assert "--license" in result.stdout
+        assert result.stderr == ""
 
     def test_version_via_subprocess(self):
         result = _run_cli("--version")
@@ -394,20 +448,23 @@ class TestEntryPoint:
     def test_missing_file_exits_one(self, tmp_path):
         result = _run_cli(str(tmp_path / "nope.txt"))
         assert result.returncode == 1
-        assert "could not find" in result.stdout
+        assert result.stdout == ""
+        assert "could not find" in result.stderr
         assert "Traceback" not in result.stderr
 
     def test_unknown_format_exits_two(self, tmp_path):
         book = _write_book(tmp_path)
         result = _run_cli(book, "--format", "xml")
         assert result.returncode == 2
-        assert "unknown format" in result.stdout
+        assert result.stdout == ""
+        assert "unknown format" in result.stderr
 
     def test_missing_format_value_exits_two(self, tmp_path):
         book = _write_book(tmp_path)
         result = _run_cli(book, "--format")
         assert result.returncode == 2
-        assert "needs a value" in result.stdout
+        assert result.stdout == ""
+        assert "needs a value" in result.stderr
 
     def test_top_flag_via_subprocess(self, tmp_path):
         book = _write_book(tmp_path)
@@ -439,8 +496,16 @@ class TestEntryPoint:
         book = _write_book(tmp_path)
         result = _run_cli(book, "--top", "0")
         assert result.returncode == 2
-        assert "positive integer" in result.stdout
+        assert result.stdout == ""
+        assert "positive integer" in result.stderr
         assert "Traceback" not in result.stderr
+
+    def test_json_error_keeps_stdout_clean(self, tmp_path):
+        # Pipelines piping --format json into jq must never see error text on stdout.
+        result = _run_cli(str(tmp_path / "nope.txt"), "--format", "json")
+        assert result.returncode == 1
+        assert result.stdout == ""
+        assert "could not find" in result.stderr
 
 
 class TestStdin:
@@ -480,13 +545,15 @@ class TestStdin:
     def test_dash_refuses_binary_pipe(self):
         proc = self._run_stdin(b"\x00\x01\x02\x03\x04\x05", "-")
         assert proc.returncode == 1
-        assert "not a text file" in proc.stdout
+        assert proc.stdout == ""
+        assert "not a text file" in proc.stderr
         assert "Traceback" not in proc.stderr
 
     def test_dash_refuses_empty_pipe(self):
         proc = self._run_stdin(b"   \n  ", "-")
         assert proc.returncode == 1
-        assert "empty" in proc.stdout.lower()
+        assert proc.stdout == ""
+        assert "empty" in proc.stderr.lower()
 
     def test_stdin_flag_with_top_and_format(self):
         proc = self._run_stdin(
@@ -534,7 +601,8 @@ class TestStdin:
     def test_stdin_plus_file_is_usage_error(self):
         result = _run_cli("--stdin", "book.txt")
         assert result.returncode == 2
-        assert USAGE in result.stdout
+        assert result.stdout == ""
+        assert USAGE in result.stderr
 
     def test_help_mentions_stdin(self):
         result = _run_cli("--help")

@@ -370,7 +370,9 @@ class TestGetBookText:
         with pytest.raises(SystemExit) as exc:
             get_book_text(str(book))
         assert exc.value.code == 1
-        assert "not a text file" in capsys.readouterr().out
+        captured = capsys.readouterr()
+        assert captured.out == ""
+        assert "not a text file" in captured.err
 
     def test_utf16_with_bom_is_read(self, tmp_path):
         book = tmp_path / "book.txt"
@@ -839,11 +841,15 @@ class TestGetBookBytes:
         with pytest.raises(SystemExit) as exc:
             get_book_bytes("-", None)
         assert exc.value.code == 1
-        assert "not a text file" in capsys.readouterr().out
+        captured = capsys.readouterr()
+        assert captured.out == ""
+        assert "not a text file" in captured.err
 
     def test_stdin_empty_refused(self, monkeypatch, capsys):
         monkeypatch.setattr(sys, "stdin", self._fake_stdin(b"   \n"))
         with pytest.raises(SystemExit) as exc:
             get_book_bytes("-", None)
         assert exc.value.code == 1
-        assert "empty" in capsys.readouterr().out.lower()
+        captured = capsys.readouterr()
+        assert captured.out == ""
+        assert "empty" in captured.err.lower()

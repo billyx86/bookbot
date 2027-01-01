@@ -94,9 +94,10 @@ class TestInvocationAwareUsage:
         with pytest.raises(SystemExit) as exc:
             parse_args([])
         assert exc.value.code == 2
-        out = capsys.readouterr().out
-        assert "Usage: bookbot <path_to_book | - >" in out
-        assert "python3 main.py" not in out
+        captured = capsys.readouterr()
+        assert captured.out == ""
+        assert "Usage: bookbot <path_to_book | - >" in captured.err
+        assert "python3 main.py" not in captured.err
 
     def test_parse_args_help_keeps_main_py_banner_when_invoked_via_main_py(
         self, monkeypatch, capsys
@@ -225,8 +226,9 @@ class TestInstalledConsoleScript:
             timeout=30,
         )
         assert result.returncode == 2
-        assert "Usage: bookbot <path_to_book | - >" in result.stdout
-        assert "python3 main.py" not in result.stdout
+        assert result.stdout == ""
+        assert "Usage: bookbot <path_to_book | - >" in result.stderr
+        assert "python3 main.py" not in result.stderr
 
     def test_analyzes_book_outside_repo(self, installed_bookbot, tmp_path):
         book = tmp_path / "book.txt"
