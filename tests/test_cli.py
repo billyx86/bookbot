@@ -8,6 +8,7 @@ print exactly what format_text produces.
 """
 
 import csv
+import importlib.metadata
 import io
 import json
 import os
@@ -19,6 +20,7 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from main import (  # noqa: E402
+    _FALLBACK_LICENSE,
     USAGE,
     __version__,
     compute_stats,
@@ -84,18 +86,117 @@ class TestParseArgsHelp:
         with pytest.raises(SystemExit) as exc:
             parse_args(["--license"])
         assert exc.value.code == 0
-        assert capsys.readouterr().out == expected
+        captured = capsys.readouterr()
+        assert captured.out == expected
+        assert captured.err == ""
+
+    def test_fallback_license_matches_repo_license_byte_for_byte(self):
+        # #35: pin _FALLBACK_LICENSE against the repo LICENSE so the last-resort
+        # fallback can never silently drift from the authoritative file.
+        with open(os.path.join(REPO_ROOT, "LICENSE"), "rb") as f:
+            repo_bytes = f.read()
+        assert _FALLBACK_LICENSE.encode("utf-8") == repo_bytes
+
+    def test_license_prefers_sibling_file_over_dist_info(
+        self, tmp_path, monkeypatch, capsys
+    ):
+        # Resolution step (a): sibling LICENSE next to main.py beats dist-info.
+        sibling = tmp_path / "LICENSE"
+        sibling.write_text("SIBLING LICENSE\n", encoding="utf-8")
+        dist_info = tmp_path / "bookbot-1.0.0.dist-info"
+        (dist_info / "licenses").mkdir(parents=True)
+        (dist_info / "licenses" / "LICENSE").write_text(
+            "DIST-INFO LICENSE\n", encoding="utf-8"
+        )
+        fake_dist = importlib.metadata.PathDistribution(dist_info)
+        monkeypatch.setattr("main._LICENSE_PATH", sibling)
+        monkeypatch.setattr(
+            importlib.metadata,
+            "distribution",
+            lambda name: fake_dist if name == "bookbot" else None,
+        )
+        with pytest.raises(SystemExit) as exc:
+            parse_args(["--license"])
+        assert exc.value.code == 0
+        captured = capsys.readouterr()
+        assert captured.out == "SIBLING LICENSE\n"
+        assert captured.err == ""
+
+    def test_license_resolves_packaged_dist_info_over_fallback(
+        self, tmp_path, monkeypatch, capsys
+    ):
+        # #35 resolution step (b): in an installed wheel, sibling LICENSE is absent
+        # and --license reads bookbot-<ver>.dist-info/licenses/LICENSE.
+        dist_info = tmp_path / "bookbot-1.0.0.dist-info"
+        (dist_info / "licenses").mkdir(parents=True)
+        packaged_text = "PACKAGED WHEEL LICENSE TEXT\n"
+        (dist_info / "licenses" / "LICENSE").write_text(packaged_text, encoding="utf-8")
+        fake_dist = importlib.metadata.PathDistribution(dist_info)
+
+        def _fake_distribution(name):
+            assert name == "bookbot"
+            return fake_dist
+
+        monkeypatch.setattr("main._LICENSE_PATH", tmp_path / "missing-LICENSE")
+        monkeypatch.setattr(importlib.metadata, "distribution", _fake_distribution)
+        with pytest.raises(SystemExit) as exc:
+            parse_args(["--license"])
+        assert exc.value.code == 0
+        captured = capsys.readouterr()
+        assert captured.out == packaged_text
+        assert captured.err == ""
+
+    def test_license_prefers_licenses_subdir_over_top_level_dist_info(
+        self, tmp_path, monkeypatch, capsys
+    ):
+        # PEP 639 licenses/LICENSE takes priority over legacy top-level LICENSE.
+        dist_info = tmp_path / "bookbot-1.0.0.dist-info"
+        (dist_info / "licenses").mkdir(parents=True)
+        (dist_info / "licenses" / "LICENSE").write_text(
+            "PEP639 LICENSE\n", encoding="utf-8"
+        )
+        (dist_info / "LICENSE").write_text("LEGACY LICENSE\n", encoding="utf-8")
+        fake_dist = importlib.metadata.PathDistribution(dist_info)
+
+        monkeypatch.setattr("main._LICENSE_PATH", tmp_path / "missing-LICENSE")
+        monkeypatch.setattr(importlib.metadata, "distribution", lambda _: fake_dist)
+        with pytest.raises(SystemExit) as exc:
+            parse_args(["--license"])
+        assert exc.value.code == 0
+        assert capsys.readouterr().out == "PEP639 LICENSE\n"
+
+    def test_license_falls_back_to_legacy_dist_info_license(
+        self, tmp_path, monkeypatch, capsys
+    ):
+        # Pre-PEP 639 wheels store LICENSE directly under .dist-info/LICENSE.
+        dist_info = tmp_path / "bookbot-1.0.0.dist-info"
+        dist_info.mkdir(parents=True)
+        (dist_info / "LICENSE").write_text("LEGACY DIST LICENSE\n", encoding="utf-8")
+        fake_dist = importlib.metadata.PathDistribution(dist_info)
+
+        monkeypatch.setattr("main._LICENSE_PATH", tmp_path / "missing-LICENSE")
+        monkeypatch.setattr(importlib.metadata, "distribution", lambda _: fake_dist)
+        with pytest.raises(SystemExit) as exc:
+            parse_args(["--license"])
+        assert exc.value.code == 0
+        assert capsys.readouterr().out == "LEGACY DIST LICENSE\n"
 
     def test_license_flag_falls_back_when_file_missing(
         self, tmp_path, monkeypatch, capsys
     ):
+        # #35 resolution step (c): _FALLBACK_LICENSE is used only when both the
+        # sibling LICENSE and installed distribution metadata are unavailable.
+        def _not_installed(name):
+            raise importlib.metadata.PackageNotFoundError(name)
+
         monkeypatch.setattr("main._LICENSE_PATH", tmp_path / "nope.txt")
+        monkeypatch.setattr(importlib.metadata, "distribution", _not_installed)
         with pytest.raises(SystemExit) as exc:
             parse_args(["--license"])
         assert exc.value.code == 0
-        out = capsys.readouterr().out
-        assert "MIT License" in out
-        assert "Copyright (c)" in out
+        captured = capsys.readouterr()
+        assert captured.out == _FALLBACK_LICENSE
+        assert captured.err == ""
 
 
 class TestMainTextFormat:

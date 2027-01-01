@@ -11,6 +11,7 @@ Verifies that:
 """
 
 import importlib
+import importlib.metadata
 import json
 import os
 import shutil
@@ -27,6 +28,7 @@ sys.path.insert(0, str(REPO_ROOT))
 from main import (  # noqa: E402
     USAGE,
     __version__,
+    _load_license,
     format_usage,
     main,
     parse_args,
@@ -107,6 +109,25 @@ class TestInvocationAwareUsage:
             parse_args(["--help"])
         assert exc.value.code == 0
         assert USAGE in capsys.readouterr().out
+
+    def test_installed_wheel_license_resolved_from_dist_info(
+        self, tmp_path, monkeypatch
+    ):
+        # #35: simulate an installed wheel where site-packages has no sibling
+        # LICENSE next to main.py, only bookbot-<ver>.dist-info/licenses/LICENSE.
+        dist_info = tmp_path / "bookbot-1.0.0.dist-info"
+        (dist_info / "licenses").mkdir(parents=True)
+        sentinel = "INSTALLED WHEEL LICENSE\n"
+        (dist_info / "licenses" / "LICENSE").write_text(sentinel, encoding="utf-8")
+        fake_dist = importlib.metadata.PathDistribution(dist_info)
+
+        monkeypatch.setattr("main._LICENSE_PATH", tmp_path / "missing-LICENSE")
+        monkeypatch.setattr(
+            importlib.metadata,
+            "distribution",
+            lambda name: fake_dist if name == "bookbot" else None,
+        )
+        assert _load_license() == sentinel
 
 
 @pytest.fixture(scope="module")
@@ -202,6 +223,19 @@ class TestInstalledConsoleScript:
         )
         assert result.returncode == 0
         assert result.stdout == f"bookbot {__version__}\n"
+        assert result.stderr == ""
+
+    def test_license_flag_matches_repo_license(self, installed_bookbot, tmp_path):
+        expected = (REPO_ROOT / "LICENSE").read_text(encoding="utf-8")
+        result = subprocess.run(
+            [str(installed_bookbot), "--license"],
+            capture_output=True,
+            text=True,
+            cwd=tmp_path,
+            timeout=30,
+        )
+        assert result.returncode == 0
+        assert result.stdout == expected
         assert result.stderr == ""
 
     def test_help_uses_bookbot_usage_banner(self, installed_bookbot, tmp_path):
