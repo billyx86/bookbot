@@ -1,4 +1,5 @@
 import csv
+import importlib.metadata
 import io
 import json
 import os
@@ -151,13 +152,22 @@ def get_book_bytes(source, filepath):
             with open(filepath, "rb") as f:
                 raw = f.read()
         except FileNotFoundError:
-            print(f"Error: could not find '{filepath}'. Check the path and try again.")
+            print(
+                f"Error: could not find '{filepath}'. Check the path and try again.",
+                file=sys.stderr,
+            )
             sys.exit(1)
         except IsADirectoryError:
-            print(f"Error: '{filepath}' is a directory, not a file.")
+            print(
+                f"Error: '{filepath}' is a directory, not a file.",
+                file=sys.stderr,
+            )
             sys.exit(1)
         except PermissionError:
-            print(f"Error: no permission to read '{filepath}'.")
+            print(
+                f"Error: no permission to read '{filepath}'.",
+                file=sys.stderr,
+            )
             sys.exit(1)
         label = filepath
 
@@ -165,12 +175,13 @@ def get_book_bytes(source, filepath):
 
     if not looks_like_text(file_contents):
         print(
-            f"Error: '{label}' is not a text file. BookBot only reads plain text books."
+            f"Error: '{label}' is not a text file. BookBot only reads plain text books.",
+            file=sys.stderr,
         )
         sys.exit(1)
 
     if not file_contents.strip():
-        print(f"Error: '{label}' is empty. Nothing to count.")
+        print(f"Error: '{label}' is empty. Nothing to count.", file=sys.stderr)
         sys.exit(1)
 
     return file_contents
@@ -284,12 +295,57 @@ def _parse_top_n(value):
         # Reject "3.5" / " 3 " / "+3" / "3_0" — accept only a bare integer.
         n = int(value)
     except (ValueError, TypeError):
-        print(f"Error: --top needs a positive integer, got '{value}'.")
+        print(
+            f"Error: --top needs a positive integer, got '{value}'.",
+            file=sys.stderr,
+        )
         sys.exit(2)
     if n <= 0:
-        print(f"Error: --top needs a positive integer, got '{value}'.")
+        print(
+            f"Error: --top needs a positive integer, got '{value}'.",
+            file=sys.stderr,
+        )
         sys.exit(2)
     return n
+
+
+def _load_license():
+    """Resolve the license text for ``--license`` (#35).
+
+    Resolution order:
+    1. Sibling ``LICENSE`` next to ``main.py`` (repo checkout).
+    2. Packaged ``LICENSE`` from the installed ``bookbot`` distribution's
+       metadata (``licenses/LICENSE`` preferred, then ``LICENSE``).
+    3. Embedded ``_FALLBACK_LICENSE`` string as a last resort.
+    """
+    try:
+        return _LICENSE_PATH.read_text(encoding="utf-8")
+    except OSError:
+        pass
+
+    try:
+        dist = importlib.metadata.distribution("bookbot")
+    except importlib.metadata.PackageNotFoundError:
+        dist = None
+
+    if dist is not None:
+        for relpath in ("licenses/LICENSE", "LICENSE"):
+            text = dist.read_text(relpath)
+            if text is not None:
+                return text
+        files = dist.files or ()
+        for predicate in (
+            lambda entry: entry.parts[-2:] == ("licenses", "LICENSE"),
+            lambda entry: entry.name == "LICENSE",
+        ):
+            for entry in files:
+                if predicate(entry):
+                    try:
+                        return entry.read_text(encoding="utf-8")
+                    except OSError:
+                        continue
+
+    return _FALLBACK_LICENSE
 
 
 def parse_args(argv):
@@ -308,11 +364,7 @@ def parse_args(argv):
         print(f"bookbot {__version__}")
         sys.exit(0)
     if "--license" in argv:
-        try:
-            license_text = _LICENSE_PATH.read_text(encoding="utf-8")
-        except FileNotFoundError:
-            license_text = _FALLBACK_LICENSE
-        print(license_text, end="")
+        print(_load_license(), end="")
         sys.exit(0)
 
     fmt = "text"
@@ -325,7 +377,10 @@ def parse_args(argv):
         if arg in ("--format", "-f"):
             i += 1
             if i >= len(argv):
-                print("Error: --format needs a value (text, json, or csv).")
+                print(
+                    "Error: --format needs a value (text, json, or csv).",
+                    file=sys.stderr,
+                )
                 sys.exit(2)
             fmt = argv[i]
         elif arg.startswith("--format="):
@@ -333,7 +388,10 @@ def parse_args(argv):
         elif arg in ("--top", "-t"):
             i += 1
             if i >= len(argv):
-                print("Error: --top needs a value (a positive integer).")
+                print(
+                    "Error: --top needs a value (a positive integer).",
+                    file=sys.stderr,
+                )
                 sys.exit(2)
             top_n = _parse_top_n(argv[i])
         elif arg.startswith("--top="):
@@ -345,19 +403,22 @@ def parse_args(argv):
         i += 1
 
     if fmt not in ("text", "json", "csv"):
-        print(f"Error: unknown format '{fmt}'. Choose from: text, json, csv.")
+        print(
+            f"Error: unknown format '{fmt}'. Choose from: text, json, csv.",
+            file=sys.stderr,
+        )
         sys.exit(2)
 
     if stdin_requested:
         # --stdin is a source, not a wildcard: it must be the only source.
         if positional:
-            print(format_usage())
+            print(format_usage(), file=sys.stderr)
             sys.exit(2)
         book_path = "-"
     else:
         # A bare "-" positional also means stdin (convention, e.g. zcat).
         if len(positional) != 1:
-            print(format_usage())
+            print(format_usage(), file=sys.stderr)
             sys.exit(2)
         book_path = positional[0]
     return book_path, fmt, top_n

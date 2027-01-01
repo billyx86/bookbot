@@ -125,8 +125,15 @@ $ python3 main.py books/frankenstein.txt --top 3
 ### Version and license
 
 `--version` prints the BookBot version and exits `0`; `--license` prints
-the repository's `LICENSE` file (MIT) verbatim and exits `0`. Like
-`--help`, both take precedence even if other arguments are passed.
+the MIT `LICENSE` text verbatim and exits `0`. Like `--help`, both take
+precedence even if other arguments are passed.
+
+`--license` resolves the license text in order:
+
+1. A sibling `LICENSE` file next to `main.py` (repo checkout).
+2. The packaged `LICENSE` in the installed `bookbot` distribution metadata
+   (preferring `licenses/LICENSE` via `importlib.metadata`).
+3. An embedded fallback copy only as a last resort.
 
 ```bash
 $ python3 main.py --version
@@ -138,6 +145,18 @@ MIT License
 Copyright (c) 2026 Billy King
 ...
 ```
+
+### Exit codes
+
+BookBot uses a three-code exit contract and routes all errors to
+`stderr`, leaving `stdout` clean for pipelines (such as `--format json`
+or `--format csv`):
+
+| Exit code | Meaning | Output stream |
+| --- | --- | --- |
+| `0` | Success — report printed, or `--help` / `--version` / `--license` handled | `stdout` |
+| `1` | Runtime or I/O error — missing file, directory, permission denied, binary input, or empty input | `stderr` (`stdout` empty) |
+| `2` | Usage error — missing/extra positional arguments, `--stdin` with a file path, unknown `--format`, missing flag value, or invalid `--top` | `stderr` (`stdout` empty) |
 
 ### Average word length and sentence count
 
