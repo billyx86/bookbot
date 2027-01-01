@@ -139,6 +139,18 @@ Copyright (c) 2026 Billy King
 ...
 ```
 
+### Exit codes
+
+BookBot uses a three-code exit contract and routes all errors to
+`stderr`, leaving `stdout` clean for pipelines (such as `--format json`
+or `--format csv`):
+
+| Exit code | Meaning | Output stream |
+| --- | --- | --- |
+| `0` | Success — report printed, or `--help` / `--version` / `--license` handled | `stdout` |
+| `1` | Runtime or I/O error — missing file, directory, permission denied, binary input, or empty input | `stderr` (`stdout` empty) |
+| `2` | Usage error — missing/extra positional arguments, `--stdin` with a file path, unknown `--format`, missing flag value, or invalid `--top` | `stderr` (`stdout` empty) |
+
 ### Average word length and sentence count
 
 Every report derives its word metrics — `word_count`, `avg_word_length`,
